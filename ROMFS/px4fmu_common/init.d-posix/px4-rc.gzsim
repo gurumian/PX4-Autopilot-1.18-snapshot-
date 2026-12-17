@@ -138,8 +138,31 @@ if [ -n "${PX4_SIM_MODEL#*gz_}" ] && [ -z "${PX4_GZ_MODEL_NAME}" ]; then
 
 	echo "INFO  [init] Spawning Gazebo model"
 
+	# Stock models live under PX4_GZ_MODELS. A model kept outside that tree
+	# is found on GZ_SIM_RESOURCE_PATH, which gz_env.sh preserves.
+	model_sdf="${PX4_GZ_MODELS}/${MODEL_NAME}/model.sdf"
+	if [ ! -f "${model_sdf}" ]; then
+		old_ifs="${IFS}"
+		IFS=:
+		for resource_dir in ${GZ_SIM_RESOURCE_PATH}; do
+			if [ -n "${resource_dir}" ] && [ -f "${resource_dir}/${MODEL_NAME}/model.sdf" ]; then
+				model_sdf="${resource_dir}/${MODEL_NAME}/model.sdf"
+				break
+			fi
+		done
+		IFS="${old_ifs}"
+	fi
+
+	if [ ! -f "${model_sdf}" ]; then
+		echo "ERROR [init] Gazebo model SDF not found: ${MODEL_NAME}"
+		echo "ERROR [init] looked in ${PX4_GZ_MODELS} and GZ_SIM_RESOURCE_PATH"
+		exit 1
+	fi
+
+	echo "INFO  [init] Gazebo model SDF: ${model_sdf}"
+
 	# include the actual SDF in this one, containing the pose if given
-	sdf_str="<sdf version=\"1.6\"> <include> <uri>file://${PX4_GZ_MODELS}/${MODEL_NAME}/model.sdf</uri> ${sdf_pose_str} </include> </sdf>"
+	sdf_str="<sdf version=\"1.6\"> <include> <uri>file://${model_sdf}</uri> ${sdf_pose_str} </include> </sdf>"
 
 	# Spawn model
 	${gz_command} service -s "/world/${PX4_GZ_WORLD}/create" --reqtype gz.msgs.EntityFactory \

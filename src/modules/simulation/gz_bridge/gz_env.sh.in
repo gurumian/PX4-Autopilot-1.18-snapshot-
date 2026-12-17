@@ -12,7 +12,10 @@
 # -----------------------------------------------------------------------
 
 export PX4_GZ_MODELS=@PX4_SOURCE_DIR@/Tools/simulation/gz/models
-export PX4_GZ_WORLDS=@PX4_SOURCE_DIR@/Tools/simulation/gz/worlds
+# Keep a pre-set PX4_GZ_WORLDS (x8_gazebo worlds). Braced shell expansion breaks configure_file.
+if [ -z "$PX4_GZ_WORLDS" ]; then
+	export PX4_GZ_WORLDS=@PX4_SOURCE_DIR@/Tools/simulation/gz/worlds
+fi
 export PX4_GZ_PLUGINS=@PX4_BINARY_DIR@/src/modules/simulation/gz_plugins
 export PX4_GZ_SERVER_CONFIG=@PX4_SOURCE_DIR@/src/modules/simulation/gz_bridge/server.config
 

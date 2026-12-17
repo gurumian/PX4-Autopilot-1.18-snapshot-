@@ -76,6 +76,8 @@ if(CONFIG_MODULES_MC_RATE_CONTROL)
 		4071_ifo
 		4073_ifo-s
 		4500_clover4
+		4511_x8_indoor
+		4512_x8_outdoor
 		4601_droneblocks_dexi_5
 		4901_crazyflie21
 

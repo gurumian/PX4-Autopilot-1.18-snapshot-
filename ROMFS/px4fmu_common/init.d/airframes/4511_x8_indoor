@@ -1,0 +1,135 @@
+#!/bin/sh
+#
+# @name x8 indoor KD50
+#
+# @type Octorotor Coaxial
+# @class Copter
+#
+# @maintainer x8
+#
+# @output Motor1 motor 1
+# @output Motor2 motor 2
+# @output Motor3 motor 3
+# @output Motor4 motor 4
+# @output Motor5 motor 5
+# @output Motor6 motor 6
+# @output Motor7 motor 7
+# @output Motor8 motor 8
+#
+# @board px4_fmu-v2 exclude
+# @board bitcraze_crazyflie exclude
+#
+
+. ${R}etc/init.d/rc.mc_defaults
+
+# KD50 coaxial X8. Envelope 280 x 327 x 80 mm (X x Y x Z).
+# 327 mm is lateral (body Y). 280 mm is fore-aft (body X).
+# Duct OD 156 mm, so the centers sit inset by 78 mm:
+# FLU x = ±0.0620, y = ±0.0855. FRD: PX = x, PY = -y.
+# Not a measured arm length. Upper / lower PZ -0.1214 / -0.0788.
+# Order is 12001_octo_cox: 0 FR up, 1 FL up, 2 BL up, 3 BR up,
+# 4 FL down, 5 FR down, 6 BR down, 7 BL down.
+
+# UART1 / TELEM1 is MSP OSD (msp_osd on /dev/ttyS0, started by the board).
+# Companion uXRCE-DDS on TELEM2 @ 921600 (Kakute UART2). 102 = TELEM2.
+# Orin MAVLink on UART3 / TELEM3 @ 921600. 103 = TELEM3.
+param set-default UXRCE_DDS_CFG 102
+param set-default SER_TEL2_BAUD 921600
+param set-default MAV_0_CONFIG 103
+param set-default SER_TEL3_BAUD 921600
+param set-default UXRCE_DDS_DOM_ID 0
+param set-default UXRCE_DDS_NS_IDX 0
+
+param set-default MAV_TYPE 14
+param set-default CA_AIRFRAME 0
+param set-default CA_ROTOR_COUNT 8
+
+param set-default CA_ROTOR0_PX 0.0620
+param set-default CA_ROTOR0_PY 0.0855
+param set-default CA_ROTOR0_PZ -0.1214
+param set-default CA_ROTOR0_AX 0
+param set-default CA_ROTOR0_AY 0
+param set-default CA_ROTOR0_AZ -1
+param set-default CA_ROTOR0_KM 0.05
+
+param set-default CA_ROTOR1_PX 0.0620
+param set-default CA_ROTOR1_PY -0.0855
+param set-default CA_ROTOR1_PZ -0.1214
+param set-default CA_ROTOR1_AX 0
+param set-default CA_ROTOR1_AY 0
+param set-default CA_ROTOR1_AZ -1
+param set-default CA_ROTOR1_KM -0.05
+
+param set-default CA_ROTOR2_PX -0.0620
+param set-default CA_ROTOR2_PY -0.0855
+param set-default CA_ROTOR2_PZ -0.1214
+param set-default CA_ROTOR2_AX 0
+param set-default CA_ROTOR2_AY 0
+param set-default CA_ROTOR2_AZ -1
+param set-default CA_ROTOR2_KM 0.05
+
+param set-default CA_ROTOR3_PX -0.0620
+param set-default CA_ROTOR3_PY 0.0855
+param set-default CA_ROTOR3_PZ -0.1214
+param set-default CA_ROTOR3_AX 0
+param set-default CA_ROTOR3_AY 0
+param set-default CA_ROTOR3_AZ -1
+param set-default CA_ROTOR3_KM -0.05
+
+param set-default CA_ROTOR4_PX 0.0620
+param set-default CA_ROTOR4_PY -0.0855
+param set-default CA_ROTOR4_PZ -0.0788
+param set-default CA_ROTOR4_AX 0
+param set-default CA_ROTOR4_AY 0
+param set-default CA_ROTOR4_AZ -1
+param set-default CA_ROTOR4_KM 0.05
+
+param set-default CA_ROTOR5_PX 0.0620
+param set-default CA_ROTOR5_PY 0.0855
+param set-default CA_ROTOR5_PZ -0.0788
+param set-default CA_ROTOR5_AX 0
+param set-default CA_ROTOR5_AY 0
+param set-default CA_ROTOR5_AZ -1
+param set-default CA_ROTOR5_KM -0.05
+
+param set-default CA_ROTOR6_PX -0.0620
+param set-default CA_ROTOR6_PY 0.0855
+param set-default CA_ROTOR6_PZ -0.0788
+param set-default CA_ROTOR6_AX 0
+param set-default CA_ROTOR6_AY 0
+param set-default CA_ROTOR6_AZ -1
+param set-default CA_ROTOR6_KM 0.05
+
+param set-default CA_ROTOR7_PX -0.0620
+param set-default CA_ROTOR7_PY -0.0855
+param set-default CA_ROTOR7_PZ -0.0788
+param set-default CA_ROTOR7_AX 0
+param set-default CA_ROTOR7_AY 0
+param set-default CA_ROTOR7_AZ -1
+param set-default CA_ROTOR7_KM -0.05
+
+# 6S. Pack voltage is Kakute B+. Current is unused: do not set BAT1_A_PER_V.
+param set-default BAT1_N_CELLS 6
+
+# M1–M8 are the eight Kakute timer channels (timers 0–3, two each). Unidirectional DShot600.
+param set-default PWM_MAIN_TIM0 -3
+param set-default PWM_MAIN_TIM1 -3
+param set-default PWM_MAIN_TIM2 -3
+param set-default PWM_MAIN_TIM3 -3
+
+# No GNSS. Height and yaw come from vision. Do not set SYS_HAS_MAG.
+param set-default SYS_HAS_GPS 0
+param set-default EKF2_GPS_CTRL 0
+param set-default EKF2_HGT_REF 3
+param set-default EKF2_BARO_CTRL 0
+param set-default EKF2_EV_CTRL 11
+param set-default EKF2_EV_DELAY 60
+param set-default EKF2_EVP_NOISE 0.05
+
+# Coaxial 5 inch starting hover. Not the 4501 quad gains.
+param set-default MPC_THR_HOVER 0.5
+
+# Person Follow's position setpoint sets the offboard flag so a landed
+# altitude setpoint can take off. MAN_OVERRIDE_SPD then switches to Position
+# when the sticks move. 1 is stick travel per second. Negative disables it.
+param set-default MAN_OVERRIDE_SPD 1

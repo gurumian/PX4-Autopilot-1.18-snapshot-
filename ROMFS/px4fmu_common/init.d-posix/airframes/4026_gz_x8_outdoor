@@ -1,0 +1,152 @@
+#!/bin/sh
+#
+# @name Gazebo x8 outdoor
+#
+# @type Octorotor Coaxial
+# @class Copter
+#
+# KD50 coaxial X8 SITL. Filename suffix gz_x8_outdoor is the ninja target.
+# PX4_SIM_MODEL stays x8, the same model://x8 as 4025_gz_x8. Navsat is on x8_base.
+# Hardware airframe is 4512_x8_outdoor. 4025_gz_x8 is the airframe with no GNSS.
+# Envelope 280 x 327 x 80 mm. 327 mm is lateral (body Y), 280 mm is fore-aft (body X).
+# FLU x = ±0.0620, y = ±0.0855. FRD: PX = x, PY = -y. Not a measured arm length.
+# Order: 0 FR↑ 1 FL↑ 2 BL↑ 3 BR↑ 4 FL↓ 5 FR↓ 6 BR↓ 7 BL↓.
+#
+
+. ${R}etc/init.d/rc.mc_defaults
+
+PX4_SIMULATOR=${PX4_SIMULATOR:=gz}
+PX4_GZ_WORLD=${PX4_GZ_WORLD:=default}
+PX4_SIM_MODEL=${PX4_SIM_MODEL:=x8}
+
+param set-default SIM_GZ_EN 1
+
+param set-default MAV_TYPE 14
+param set-default CA_AIRFRAME 0
+param set-default CA_ROTOR_COUNT 8
+
+param set-default CA_ROTOR0_PX 0.0620
+param set-default CA_ROTOR0_PY 0.0855
+param set-default CA_ROTOR0_PZ -0.1214
+param set-default CA_ROTOR0_AX 0
+param set-default CA_ROTOR0_AY 0
+param set-default CA_ROTOR0_AZ -1
+param set-default CA_ROTOR0_KM 0.05
+
+param set-default CA_ROTOR1_PX 0.0620
+param set-default CA_ROTOR1_PY -0.0855
+param set-default CA_ROTOR1_PZ -0.1214
+param set-default CA_ROTOR1_AX 0
+param set-default CA_ROTOR1_AY 0
+param set-default CA_ROTOR1_AZ -1
+param set-default CA_ROTOR1_KM -0.05
+
+param set-default CA_ROTOR2_PX -0.0620
+param set-default CA_ROTOR2_PY -0.0855
+param set-default CA_ROTOR2_PZ -0.1214
+param set-default CA_ROTOR2_AX 0
+param set-default CA_ROTOR2_AY 0
+param set-default CA_ROTOR2_AZ -1
+param set-default CA_ROTOR2_KM 0.05
+
+param set-default CA_ROTOR3_PX -0.0620
+param set-default CA_ROTOR3_PY 0.0855
+param set-default CA_ROTOR3_PZ -0.1214
+param set-default CA_ROTOR3_AX 0
+param set-default CA_ROTOR3_AY 0
+param set-default CA_ROTOR3_AZ -1
+param set-default CA_ROTOR3_KM -0.05
+
+param set-default CA_ROTOR4_PX 0.0620
+param set-default CA_ROTOR4_PY -0.0855
+param set-default CA_ROTOR4_PZ -0.0788
+param set-default CA_ROTOR4_AX 0
+param set-default CA_ROTOR4_AY 0
+param set-default CA_ROTOR4_AZ -1
+param set-default CA_ROTOR4_KM 0.05
+
+param set-default CA_ROTOR5_PX 0.0620
+param set-default CA_ROTOR5_PY 0.0855
+param set-default CA_ROTOR5_PZ -0.0788
+param set-default CA_ROTOR5_AX 0
+param set-default CA_ROTOR5_AY 0
+param set-default CA_ROTOR5_AZ -1
+param set-default CA_ROTOR5_KM -0.05
+
+param set-default CA_ROTOR6_PX -0.0620
+param set-default CA_ROTOR6_PY 0.0855
+param set-default CA_ROTOR6_PZ -0.0788
+param set-default CA_ROTOR6_AX 0
+param set-default CA_ROTOR6_AY 0
+param set-default CA_ROTOR6_AZ -1
+param set-default CA_ROTOR6_KM 0.05
+
+param set-default CA_ROTOR7_PX -0.0620
+param set-default CA_ROTOR7_PY -0.0855
+param set-default CA_ROTOR7_PZ -0.0788
+param set-default CA_ROTOR7_AX 0
+param set-default CA_ROTOR7_AY 0
+param set-default CA_ROTOR7_AZ -1
+param set-default CA_ROTOR7_KM -0.05
+
+param set-default SIM_GZ_EC_FUNC1 101
+param set-default SIM_GZ_EC_FUNC2 102
+param set-default SIM_GZ_EC_FUNC3 103
+param set-default SIM_GZ_EC_FUNC4 104
+param set-default SIM_GZ_EC_FUNC5 105
+param set-default SIM_GZ_EC_FUNC6 106
+param set-default SIM_GZ_EC_FUNC7 107
+param set-default SIM_GZ_EC_FUNC8 108
+
+param set-default SIM_GZ_EC_MIN1 150
+param set-default SIM_GZ_EC_MIN2 150
+param set-default SIM_GZ_EC_MIN3 150
+param set-default SIM_GZ_EC_MIN4 150
+param set-default SIM_GZ_EC_MIN5 150
+param set-default SIM_GZ_EC_MIN6 150
+param set-default SIM_GZ_EC_MIN7 150
+param set-default SIM_GZ_EC_MIN8 150
+
+param set-default SIM_GZ_EC_MAX1 1000
+param set-default SIM_GZ_EC_MAX2 1000
+param set-default SIM_GZ_EC_MAX3 1000
+param set-default SIM_GZ_EC_MAX4 1000
+param set-default SIM_GZ_EC_MAX5 1000
+param set-default SIM_GZ_EC_MAX6 1000
+param set-default SIM_GZ_EC_MAX7 1000
+param set-default SIM_GZ_EC_MAX8 1000
+
+param set-default MPC_THR_HOVER 0.50
+param set-default NAV_DLL_ACT 2
+
+# Person Follow's position setpoint sets the offboard flag so a landed
+# altitude setpoint can take off. MAN_OVERRIDE_SPD then switches to Position
+# when the sticks move. 1 is stick travel per second. Negative disables it.
+param set-default MAN_OVERRIDE_SPD 1
+
+param set-default BAT1_N_CELLS 6
+param set-default SYS_AUTOSTART 4026
+
+# GNSS longitude, latitude, altitude, and velocity. Height reference is GPS.
+# SIM_GPS_USED >= 4 is a 3D fix from the x8_base navsat. Vision aiding stays off.
+# Yaw is the magnetometer. 7 = bits 0, 1, and 2.
+param set-default SIM_GZ_EN_GPS 1
+param set-default SIM_GPS_USED 10
+param set-default SYS_HAS_GPS 1
+param set-default EKF2_GPS_CTRL 7
+param set-default EKF2_HGT_REF 1
+param set-default EKF2_BARO_CTRL 1
+param set-default EKF2_EV_CTRL 0
+param set-default UXRCE_DDS_SYNCT 0
+
+# Downward gimbal (model://gimbal_v4l2). Joints at 0; include yaw π looks along body +X.
+param set-default MNT_MODE_IN 4
+param set-default MNT_MODE_OUT 2
+param set-default MNT_DO_STAB 0
+param set-default MNT_RC_IN_MODE 1
+param set-default MNT_MAN_ROLL 1
+param set-default MNT_MAN_PITCH 2
+param set-default MNT_MAN_YAW 3
+param set-default MNT_RANGE_ROLL 180
+param set-default MNT_RANGE_PITCH 180
+param set-default MNT_RANGE_YAW 720

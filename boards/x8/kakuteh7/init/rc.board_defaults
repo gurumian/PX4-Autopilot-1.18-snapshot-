@@ -1,0 +1,32 @@
+#!/bin/sh
+#
+# board specific defaults
+# Pinmux, timers, and NuttX are the x4 Kakute H7 V1.5 tree. Defaults differ.
+#------------------------------------------------------------------------------
+
+# transision from params file to flash-based params (2022-08)
+if [ -f $PARAM_FILE ]
+then
+	param load $PARAM_FILE
+	param save
+	# create a backup
+	mv $PARAM_FILE ${PARAM_FILE}.bak
+	reboot
+fi
+
+# Pack voltage is Kakute B+. Current is unused, so BAT1_A_PER_V stays unset.
+param set-default BAT1_V_DIV 11.2
+
+# system_power unavailable
+param set-default CBRK_SUPPLY_CHK 894281
+
+# x8 indoor KD50. A parameter reset returns to 4511.
+param set-default SYS_AUTOSTART 4511
+
+# enable gravity fusion. Do not force SYS_HAS_MAG.
+param set-default EKF2_IMU_CTRL 7
+
+# the startup tune is not great on a binary output buzzer, so disable it
+param set-default CBRK_BUZZER 782090
+
+param set-default IMU_GYRO_RATEMAX 2000

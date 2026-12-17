@@ -153,6 +153,17 @@ void getVehicleControlMode(uint8_t nav_state, uint8_t vehicle_type,
 
 	case vehicle_status_s::NAVIGATION_STATE_EXTERNAL1 ... vehicle_status_s::NAVIGATION_STATE_EXTERNAL8:
 		getControlMode(external_mode_setpoint_type, vehicle_control_mode);
+
+		// Position control alone holds zero thrust while landed. The offboard
+		// flag starts the takeoff ramp for a higher altitude setpoint, and it
+		// is what MAN_OVERRIDE_SPD uses to hand the sticks back to Position.
+		// v1.17 set this per mode on config_control_setpoints; that topic is gone.
+		if (external_mode_setpoint_type == SetpointType::Trajectory
+		    || external_mode_setpoint_type == SetpointType::Goto
+		    || external_mode_setpoint_type == SetpointType::Trajectory_6dof) {
+			vehicle_control_mode.flag_control_offboard_enabled = true;
+		}
+
 		break;
 
 	default:
