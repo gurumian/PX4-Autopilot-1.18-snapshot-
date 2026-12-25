@@ -126,12 +126,12 @@ param set-default MAN_OVERRIDE_SPD 1
 param set-default BAT1_N_CELLS 6
 param set-default SYS_AUTOSTART 4025
 
-# No sim GPS. Height is vision.
+# No sim GPS. Height reference is vision. Baro stays on as the backup.
 param set-default SIM_GPS_USED 0
 param set-default SYS_HAS_GPS 0
 param set-default EKF2_GPS_CTRL 0
 param set-default EKF2_HGT_REF 3
-param set-default EKF2_BARO_CTRL 0
+param set-default EKF2_BARO_CTRL 1
 param set-default EKF2_EV_CTRL 11
 param set-default EKF2_EV_DELAY 60
 param set-default EKF2_EVP_NOISE 0.05

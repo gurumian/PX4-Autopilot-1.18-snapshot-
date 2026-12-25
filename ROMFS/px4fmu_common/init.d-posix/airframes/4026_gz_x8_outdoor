@@ -128,15 +128,18 @@ param set-default BAT1_N_CELLS 6
 param set-default SYS_AUTOSTART 4026
 
 # GNSS longitude, latitude, altitude, and velocity. Height reference is GPS.
-# SIM_GPS_USED >= 4 is a 3D fix from the x8_base navsat. Vision aiding stays off.
-# Yaw is the magnetometer. 7 = bits 0, 1, and 2.
+# SIM_GPS_USED >= 4 is a 3D fix from the x8_base navsat. FAST-LIO aids horizontal
+# position and yaw. 7 = GPS bits 0, 1, 2. 9 = EV bits 0 and 3.
 param set-default SIM_GZ_EN_GPS 1
 param set-default SIM_GPS_USED 10
 param set-default SYS_HAS_GPS 1
 param set-default EKF2_GPS_CTRL 7
 param set-default EKF2_HGT_REF 1
 param set-default EKF2_BARO_CTRL 1
-param set-default EKF2_EV_CTRL 0
+param set-default EKF2_EV_CTRL 9
+param set-default EKF2_EV_DELAY 60
+param set-default EKF2_EVP_NOISE 0.05
+param set-default EKF2_GPS_MODE 1
 param set-default UXRCE_DDS_SYNCT 0
 
 # Downward gimbal (model://gimbal_v4l2). Joints at 0; include yaw π looks along body +X.

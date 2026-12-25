@@ -117,11 +117,12 @@ param set-default PWM_MAIN_TIM1 -3
 param set-default PWM_MAIN_TIM2 -3
 param set-default PWM_MAIN_TIM3 -3
 
-# No GNSS. Height and yaw come from vision. Do not set SYS_HAS_MAG.
+# No GNSS. Height reference and yaw come from vision. Baro stays on as the
+# height backup if FAST-LIO stops. Do not set SYS_HAS_MAG.
 param set-default SYS_HAS_GPS 0
 param set-default EKF2_GPS_CTRL 0
 param set-default EKF2_HGT_REF 3
-param set-default EKF2_BARO_CTRL 0
+param set-default EKF2_BARO_CTRL 1
 param set-default EKF2_EV_CTRL 11
 param set-default EKF2_EV_DELAY 60
 param set-default EKF2_EVP_NOISE 0.05

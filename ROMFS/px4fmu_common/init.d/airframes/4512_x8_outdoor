@@ -119,12 +119,17 @@ param set-default PWM_MAIN_TIM2 -3
 param set-default PWM_MAIN_TIM3 -3
 
 # GNSS longitude, latitude, altitude, and velocity. Height reference is GPS.
-# Vision aiding stays off. Yaw is the magnetometer. 7 = bits 0, 1, and 2.
+# Baro stays on as the height backup. FAST-LIO aids horizontal position and yaw
+# when GNSS or the magnetometer is weak between buildings. 7 = GPS bits 0, 1, 2.
+# 9 = EV bits 0 and 3. Dead-reckoning keeps position if GNSS drops and EV holds.
 param set-default SYS_HAS_GPS 1
 param set-default EKF2_GPS_CTRL 7
 param set-default EKF2_HGT_REF 1
 param set-default EKF2_BARO_CTRL 1
-param set-default EKF2_EV_CTRL 0
+param set-default EKF2_EV_CTRL 9
+param set-default EKF2_EV_DELAY 60
+param set-default EKF2_EVP_NOISE 0.05
+param set-default EKF2_GPS_MODE 1
 
 # Coaxial 5 inch starting hover. Not the 4501 quad gains.
 param set-default MPC_THR_HOVER 0.5
