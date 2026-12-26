@@ -112,6 +112,15 @@ publications:
     type: px4_msgs::msg::GimbalDeviceAttitudeStatus
     rate_limit: 20.
 
+  # Gazebo joint setpoints (roll/pitch/yaw rad) from GZGimbal — for GCS articulation viz.
+  - topic: /fmu/out/mount_orientation
+    type: px4_msgs::msg::MountOrientation
+    rate_limit: 20.
+
+  - topic: /fmu/out/gimbal_manager_status
+    type: px4_msgs::msg::GimbalManagerStatus
+    rate_limit: 5.
+
   - topic: /fmu/out/config_overrides_confirm
     type: px4_msgs::msg::ConfigOverrides
 
@@ -187,6 +196,12 @@ subscriptions:
 
   - topic: /fmu/in/vehicle_command
     type: px4_msgs::msg::VehicleCommand
+
+  - topic: /fmu/in/gimbal_manager_set_manual_control
+    type: px4_msgs::msg::GimbalManagerSetManualControl
+
+  - topic: /fmu/in/gimbal_manager_set_attitude
+    type: px4_msgs::msg::GimbalManagerSetAttitude
 
   - topic: /fmu/in/vehicle_command_mode_executor
     type: px4_msgs::msg::VehicleCommand

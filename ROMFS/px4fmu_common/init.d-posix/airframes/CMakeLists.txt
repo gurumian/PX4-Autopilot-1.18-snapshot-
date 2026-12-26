@@ -88,6 +88,7 @@ px4_add_romfs_files(
 	4019_gz_x500_gimbal
 	4020_gz_tiltrotor
 	4021_gz_x500_flow
+	4510_gz_x4
 	4025_gz_x8
 	4026_gz_x8_outdoor
 

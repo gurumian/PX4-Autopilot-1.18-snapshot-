@@ -1,0 +1,71 @@
+#!/bin/sh
+#
+# @name x4 QAV-PRO 5 inch Quad X
+#
+# @type Quadrotor x
+# @class Copter
+#
+# @maintainer x4
+#
+# @board px4_fmu-v2 exclude
+# @board bitcraze_crazyflie exclude
+#
+
+. ${R}etc/init.d/rc.mc_defaults
+
+# UART1 / TELEM1 is Walksnail MSP (msp_osd on /dev/ttyS0).
+# Companion uXRCE-DDS on TELEM2 @ 921600 (Kakute UART2). 102 = TELEM2.
+# Orin MAVLink on UART3 / TELEM3 @ 921600. 103 = TELEM3.
+# MAV_0 mode default is Normal, which is the QGC stream set.
+# GPS1 stays H-RTK F9P, RC stays UART6 (SBUS default; CRSF if wired T6).
+# Z-1 Mini and Mid-360 are Ethernet.
+param set-default UXRCE_DDS_CFG 102
+param set-default SER_TEL2_BAUD 921600
+param set-default MAV_0_CONFIG 103
+param set-default SER_TEL3_BAUD 921600
+param set-default UXRCE_DDS_DOM_ID 0
+param set-default UXRCE_DDS_NS_IDX 0
+
+# QAV-PRO plate 340x285 mm — same CA as SITL 4510 (not square-X).
+# SDF FLU (x,y) → CA FRD: PX=x, PY=-y. Order: 0=FR 1=RL 2=FL 3=RR.
+param set-default CA_AIRFRAME 0
+param set-default CA_ROTOR_COUNT 4
+param set-default CA_ROTOR0_PX 0.073
+param set-default CA_ROTOR0_PY 0.100
+param set-default CA_ROTOR0_KM  0.05
+param set-default CA_ROTOR1_PX -0.073
+param set-default CA_ROTOR1_PY -0.100
+param set-default CA_ROTOR1_KM  0.05
+param set-default CA_ROTOR2_PX 0.073
+param set-default CA_ROTOR2_PY -0.100
+param set-default CA_ROTOR2_KM -0.05
+param set-default CA_ROTOR3_PX -0.073
+param set-default CA_ROTOR3_PY 0.100
+param set-default CA_ROTOR3_KM -0.05
+
+# Generic 5" racer-class hover; tune after first hover.
+param set-default MC_PITCHRATE_P 0.08
+param set-default MC_ROLLRATE_P 0.08
+param set-default MPC_THR_HOVER 0.35
+param set-default MPC_XY_P 0.8
+param set-default MPC_Z_P 1.0
+
+# 6S
+param set-default BAT1_N_CELLS 6
+
+# Tekko32 F4 Metal 65A analog current (Kakute ADC via 8-pin CURRENT).
+# Holybro BF scale 180 (PCB V1.7/V1.8) → PX4 A/V = 10000/180.
+param set-default BAT1_A_PER_V 55.56
+
+# H-RTK F9P I2C compass
+param set-default SYS_HAS_MAG 1
+
+# DShot 4-in-1 (Tekko32 F4 Metal 65A) — confirm timer map on Kakute after bench.
+param set-default DSHOT_CONFIG 600
+
+# FAST-LIO2 pose on /uav_N/fmu/in/vehicle_visual_odometry.
+# EKF2_EV_CTRL bits: 0 horiz pos, 1 vert pos, 3 yaw -> 11. Velocity bit stays off
+# (the bridge sends NaN). GPS/RTK remains the height reference.
+param set-default EKF2_EV_CTRL 11
+param set-default EKF2_EV_DELAY 60
+param set-default EKF2_EVP_NOISE 0.05

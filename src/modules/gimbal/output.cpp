@@ -187,7 +187,10 @@ void OutputBase::_handle_position_update(const ControlData &control_data, bool f
 		      _calculate_pitch(lon, lat, alt, vehicle_global_position);
 
 	float yaw = get_bearing_to_next_waypoint(vlat, vlon, lat, lon);
-	// We set the yaw angle in the absolute frame in this case.
+	// A lat/lon aim is an earth pointing on every axis (lock). A previous
+	// body-frame setpoint must not leave pitch or roll in the vehicle frame.
+	_absolute_angle[0] = true;
+	_absolute_angle[1] = true;
 	_absolute_angle[2] = true;
 
 	// add offsets from VEHICLE_CMD_DO_SET_ROI_WPNEXT_OFFSET
@@ -240,24 +243,30 @@ void OutputBase::_calculate_angle_output(const hrt_abstime &t)
 	float dt = math::constrain((t - _last_update) * 1.e-6f, 0.001f, 1.f);
 
 	const matrix::Quatf q_setpoint(_q_setpoint);
+	const bool q_setpoint_valid = q_setpoint.isAllFinite();
+	matrix::Eulerf euler_gimbal{};
 
-	if (q_setpoint.isAllFinite()) {
+	if (q_setpoint_valid) {
+		euler_gimbal = q_setpoint;
 		_last_valid_setpoint = q_setpoint;
 	}
 
-	matrix::Eulerf euler_gimbal(_last_valid_setpoint);
-
 	for (int i = 0; i < 3; ++i) {
 
-		if (PX4_ISFINITE(euler_gimbal(i)) && compensate[i] && PX4_ISFINITE(euler_vehicle(i))) {
-			_angle_outputs[i] = euler_gimbal(i) - euler_vehicle(i);
-
-		} else if (PX4_ISFINITE(euler_gimbal(i)) && !_absolute_angle[i]) {
+		if (q_setpoint_valid && PX4_ISFINITE(euler_gimbal(i))) {
 			_angle_outputs[i] = euler_gimbal(i);
 		}
 
 		if (PX4_ISFINITE(_angle_velocity[i])) {
 			_angle_outputs[i] += dt * _angle_velocity[i];
+		}
+
+		if (compensate[i]) {
+			const float ref = euler_vehicle(i);
+
+			if (PX4_ISFINITE(ref)) {
+				_angle_outputs[i] -= ref;
+			}
 		}
 
 		if (PX4_ISFINITE(_angle_outputs[i]) && _parameters.mnt_rc_in_mode == 0) {

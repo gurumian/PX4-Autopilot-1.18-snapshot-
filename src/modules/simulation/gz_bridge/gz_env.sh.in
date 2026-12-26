@@ -12,7 +12,7 @@
 # -----------------------------------------------------------------------
 
 export PX4_GZ_MODELS=@PX4_SOURCE_DIR@/Tools/simulation/gz/models
-# Keep a pre-set PX4_GZ_WORLDS (x8_gazebo worlds). Braced shell expansion breaks configure_file.
+# Keep a pre-set PX4_GZ_WORLDS (x4_gazebo worlds). Braced shell expansion breaks configure_file.
 if [ -z "$PX4_GZ_WORLDS" ]; then
 	export PX4_GZ_WORLDS=@PX4_SOURCE_DIR@/Tools/simulation/gz/worlds
 fi

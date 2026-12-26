@@ -160,14 +160,16 @@ void OutputMavlinkV2::update(const ControlData &control_data, bool new_setpoints
 		if (new_setpoints) {
 			//got new command
 			_set_angle_setpoints(control_data);
-
-			_handle_position_update(control_data);
-			_last_update = now;
 		}
+
+		// LonLat must refresh on GPS / attitude even without a new ROI.
+		_handle_position_update(control_data);
+		_calculate_angle_output(now);
 
 		gimbal_device_id = _gimbal_device_found ? _gimbal_device_id : 0;
 
 		_publish_gimbal_device_set_attitude();
+		_last_update = now;
 	}
 }
 
@@ -230,25 +232,36 @@ void OutputMavlinkV2::_publish_gimbal_device_set_attitude()
 	set_attitude.angular_velocity_x = _angle_velocity[0];
 	set_attitude.angular_velocity_y = _angle_velocity[1];
 	set_attitude.angular_velocity_z = _angle_velocity[2];
-	set_attitude.q[0] = _q_setpoint[0];
-	set_attitude.q[1] = _q_setpoint[1];
-	set_attitude.q[2] = _q_setpoint[2];
-	set_attitude.q[3] = _q_setpoint[3];
 
-	if (_absolute_angle[0]) {
-		set_attitude.flags |= gimbal_device_set_attitude_s::GIMBAL_DEVICE_FLAGS_ROLL_LOCK;
-	}
+	// When MNT_DO_STAB is on, FC already turned absolute setpoints into vehicle-frame
+	// joint angles (_angle_outputs) — same as MAVLink v1 / AUX. Publish those without
+	// LOCK so servo / Gazebo gimbals do not treat earth bearing as a joint angle.
+	// With stab off, keep earth-frame q + LOCK for devices that stabilize themselves.
+	const bool fc_stabilizes = _stabilize[0] || _stabilize[1] || _stabilize[2];
 
-	if (_absolute_angle[1]) {
-		set_attitude.flags |= gimbal_device_set_attitude_s::GIMBAL_DEVICE_FLAGS_PITCH_LOCK;
-	}
-
-	if (_absolute_angle[2]) {
-		set_attitude.flags |= gimbal_device_set_attitude_s::GIMBAL_DEVICE_FLAGS_YAW_LOCK;
-		set_attitude.flags |= gimbal_device_set_attitude_s::GIMBAL_DEVICE_FLAGS_YAW_IN_EARTH_FRAME;
+	if (fc_stabilizes) {
+		const matrix::Quatf q_vehicle_frame(matrix::Eulerf(_angle_outputs[0], _angle_outputs[1],
+					_angle_outputs[2]));
+		q_vehicle_frame.copyTo(set_attitude.q);
+		// Vehicle-frame setpoints: no LOCK bits.
 
 	} else {
-		set_attitude.flags |= gimbal_device_set_attitude_s::GIMBAL_DEVICE_FLAGS_YAW_IN_VEHICLE_FRAME;
+		set_attitude.q[0] = _q_setpoint[0];
+		set_attitude.q[1] = _q_setpoint[1];
+		set_attitude.q[2] = _q_setpoint[2];
+		set_attitude.q[3] = _q_setpoint[3];
+
+		if (_absolute_angle[0]) {
+			set_attitude.flags |= gimbal_device_set_attitude_s::GIMBAL_DEVICE_FLAGS_ROLL_LOCK;
+		}
+
+		if (_absolute_angle[1]) {
+			set_attitude.flags |= gimbal_device_set_attitude_s::GIMBAL_DEVICE_FLAGS_PITCH_LOCK;
+		}
+
+		if (_absolute_angle[2]) {
+			set_attitude.flags |= gimbal_device_set_attitude_s::GIMBAL_DEVICE_FLAGS_YAW_LOCK;
+		}
 	}
 
 	_gimbal_device_set_attitude_pub.publish(set_attitude);

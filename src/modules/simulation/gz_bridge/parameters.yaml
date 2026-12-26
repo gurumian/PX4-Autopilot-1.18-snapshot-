@@ -74,6 +74,36 @@ parameters:
         1: Enabled
       default: 1
       reboot_required: true
+    SIM_GZ_MNT_R:
+      description:
+        short: Gazebo gimbal mount roll offset
+        long: Body to mount attach (SDF pose). Used when converting earth-frame LOCK setpoints to joint angles.
+      type: float
+      default: 0.0
+      min: -3.1416
+      max: 3.1416
+      decimal: 4
+      unit: rad
+    SIM_GZ_MNT_P:
+      description:
+        short: Gazebo gimbal mount pitch offset
+        long: Body to mount attach (SDF pose). Shadow tailsitter gimbal SDF uses +pi/2 so joint 0 is flight-forward.
+      type: float
+      default: 0.0
+      min: -3.1416
+      max: 3.1416
+      decimal: 4
+      unit: rad
+    SIM_GZ_MNT_Y:
+      description:
+        short: Gazebo gimbal mount yaw offset
+        long: Body to mount attach (SDF pose). Shadow tailsitter gimbal SDF uses +pi.
+      type: float
+      default: 0.0
+      min: -3.1416
+      max: 3.1416
+      decimal: 4
+      unit: rad
 - group: UAVCAN
   definitions:
     SIM_GZ_EN:

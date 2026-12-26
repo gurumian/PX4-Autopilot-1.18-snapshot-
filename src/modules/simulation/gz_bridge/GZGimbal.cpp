@@ -1,6 +1,9 @@
 // #define DEBUG_BUILD
 #include "GZGimbal.hpp"
 
+#include <px4_platform_common/defines.h>
+#include <lib/mathlib/mathlib.h>
+
 bool GZGimbal::init(const std::string &world_name, const std::string &model_name)
 {
 	// Gazebo communication
@@ -42,12 +45,18 @@ bool GZGimbal::init(const std::string &world_name, const std::string &model_name
 	_mnt_min_pitch_handle = param_find("MNT_MIN_PITCH");
 	_mnt_range_yaw_handle = param_find("MNT_RANGE_YAW");
 	_mnt_mode_out_handle = param_find("MNT_MODE_OUT");
+	_gmb_mroll_handle = param_find("SIM_GZ_MNT_R");
+	_gmb_mpitch_handle = param_find("SIM_GZ_MNT_P");
+	_gmb_myaw_handle = param_find("SIM_GZ_MNT_Y");
 
 	if (_mnt_range_roll_handle == PARAM_INVALID ||
 	    _mnt_max_pitch_handle == PARAM_INVALID ||
 	    _mnt_min_pitch_handle == PARAM_INVALID ||
 	    _mnt_range_yaw_handle == PARAM_INVALID ||
-	    _mnt_mode_out_handle == PARAM_INVALID) {
+	    _mnt_mode_out_handle == PARAM_INVALID ||
+	    _gmb_mroll_handle == PARAM_INVALID ||
+	    _gmb_mpitch_handle == PARAM_INVALID ||
+	    _gmb_myaw_handle == PARAM_INVALID) {
 		return false;
 	}
 
@@ -55,7 +64,8 @@ bool GZGimbal::init(const std::string &world_name, const std::string &model_name
 
 	updateParameters();
 
-	ScheduleOnInterval(200_ms); // @5Hz
+	// Locked axes must track vehicle attitude, so this is faster than the 5 Hz gimbal loop.
+	ScheduleOnInterval(20_ms); // @50Hz
 
 	// Schedule on vehicle command messages
 	if (!_vehicle_command_sub.registerCallback()) {
@@ -75,14 +85,28 @@ void GZGimbal::Run()
 
 	updateParameters();
 
-	if (pollSetpoint()) {
-		//TODO handle device flags
-		publishJointCommand(_gimbal_roll_cmd_publisher, _roll_stp, _roll_rate_stp, _last_roll_stp, _roll_min, _roll_max, dt);
-		publishJointCommand(_gimbal_pitch_cmd_publisher, _pitch_stp, _pitch_rate_stp, _last_pitch_stp, _mnt_min_pitch,
-				    _mnt_max_pitch,
-				    dt);
-		publishJointCommand(_gimbal_yaw_cmd_publisher, _yaw_stp, _yaw_rate_stp, _last_yaw_stp, _yaw_min, _yaw_max, dt);
+	const bool new_sp = pollSetpoint();
+	const bool lock_updated = applyLockToJoints();
+
+	if (new_sp || lock_updated) {
+		// gimbal_v4l2 / gimbal SDF joint axes are not all +X/+Y/+Z:
+		//   roll  joint axis = (-1, 0, 0)  → negate MAVLink/roll cmd
+		//   pitch joint axis = ( 0, 1, 0)  → as-is
+		//   yaw   joint axis = ( 0, 0,-1)  → negate MAVLink/yaw cmd
+		// Keep _*_stp / mount_orientation in MAVLink logical frame; flip only
+		// for Gazebo. Without this, small forward cues look fine but large
+		// off-boresight yaw (T1/T2 after pass) pans the wrong way.
+		publishJointCommand(_gimbal_roll_cmd_publisher, _roll_stp, _roll_rate_stp, _last_roll_stp, _roll_min, _roll_max, dt,
+				    -1.f);
+		publishJointCommand(_gimbal_pitch_cmd_publisher, _pitch_stp, _pitch_rate_stp, _last_pitch_stp, math::radians(_mnt_min_pitch), math::radians(_mnt_max_pitch),
+				    dt, 1.f);
+		publishJointCommand(_gimbal_yaw_cmd_publisher, _yaw_stp, _yaw_rate_stp, _last_yaw_stp, _yaw_min, _yaw_max, dt,
+				    -1.f);
 	}
+
+	// Joint angles commanded to Gazebo (≈ sim articulation). Always publish so GCS
+	// can visualize hubs; MNT_MODE_OUT=2 otherwise skips gimbal module mount_orientation.
+	publishMountOrientation();
 
 	if (_mnt_mode_out == 2) {
 		// We have a Mavlink gimbal capable of sending messages
@@ -126,12 +150,14 @@ void GZGimbal::gimbalIMUCallback(const gz::msgs::IMU &IMU_data)
 
 void GZGimbal::updateParameters()
 {
-
 	param_get(_mnt_range_roll_handle, &_mnt_range_roll);
 	param_get(_mnt_max_pitch_handle, &_mnt_max_pitch);
 	param_get(_mnt_min_pitch_handle, &_mnt_min_pitch);
 	param_get(_mnt_range_yaw_handle, &_mnt_range_yaw);
 	param_get(_mnt_mode_out_handle, &_mnt_mode_out);
+	param_get(_gmb_mroll_handle, &_mount_roll);
+	param_get(_gmb_mpitch_handle, &_mount_pitch);
+	param_get(_gmb_myaw_handle, &_mount_yaw);
 }
 
 bool GZGimbal::pollSetpoint()
@@ -140,14 +166,40 @@ bool GZGimbal::pollSetpoint()
 		gimbal_device_set_attitude_s msg;
 
 		if (_gimbal_device_set_attitude_sub.copy(&msg)) {
-			const matrix::Eulerf gimbal_att_stp(matrix::Quatf(msg.q));
-			_roll_stp = gimbal_att_stp.phi();
-			_pitch_stp = gimbal_att_stp.theta();
-			_yaw_stp = gimbal_att_stp.psi();
+			// Rate-only manual control publishes NaN q; do not convert that through
+			// Euler (undefined) — keep angle setpoints NaN so release can hold.
+			const matrix::Quatf q(msg.q);
+
+			_gimbal_device_flags = msg.flags;
 			_roll_rate_stp = msg.angular_velocity_x;
 			_pitch_rate_stp = msg.angular_velocity_y;
 			_yaw_rate_stp = msg.angular_velocity_z;
-			_gimbal_device_flags = msg.flags;
+
+			if (PX4_ISFINITE(q(0)) && PX4_ISFINITE(q(1)) && PX4_ISFINITE(q(2)) && PX4_ISFINITE(q(3))) {
+				const bool lock_roll = msg.flags & gimbal_device_set_attitude_s::GIMBAL_DEVICE_FLAGS_ROLL_LOCK;
+				const bool lock_pitch = msg.flags & gimbal_device_set_attitude_s::GIMBAL_DEVICE_FLAGS_PITCH_LOCK;
+				const bool lock_yaw = msg.flags & gimbal_device_set_attitude_s::GIMBAL_DEVICE_FLAGS_YAW_LOCK;
+
+				if (lock_roll || lock_pitch || lock_yaw) {
+					// At least one axis is earth-frame. Joints are filled per axis in applyLockToJoints().
+					_q_earth_stp = q;
+					_earth_stp_valid = true;
+
+				} else {
+					// Body frame (FPV, or Follow yaw): quaternion components are joint angles.
+					_earth_stp_valid = false;
+					const matrix::Eulerf gimbal_att_stp(q);
+					_roll_stp = gimbal_att_stp.phi();
+					_pitch_stp = gimbal_att_stp.theta();
+					_yaw_stp = gimbal_att_stp.psi();
+				}
+
+			} else {
+				_earth_stp_valid = false;
+				_roll_stp = NAN;
+				_pitch_stp = NAN;
+				_yaw_stp = NAN;
+			}
 
 			return true;
 		}
@@ -156,7 +208,9 @@ bool GZGimbal::pollSetpoint()
 		gimbal_controls_s msg;
 
 		if (_gimbal_controls_sub.copy(&msg)) {
-			// map control inputs from [-1;1] to [min_angle; max_angle]
+			_earth_stp_valid = false;
+			_gimbal_device_flags = 0;
+			// map control inputs from [-1;1] to [min_angle; max_angle] using the range parameters
 			_roll_stp = math::constrain(math::radians(msg.control[msg.INDEX_ROLL] * _mnt_range_roll / 2), _roll_min, _roll_max);
 			_pitch_stp = math::radians(math::constrain(_mnt_min_pitch + 0.5f * (msg.control[msg.INDEX_PITCH] + 1.f) *
 						   (_mnt_max_pitch - _mnt_min_pitch),
@@ -169,6 +223,50 @@ bool GZGimbal::pollSetpoint()
 	}
 
 	return false;
+}
+
+bool GZGimbal::applyLockToJoints()
+{
+	const bool lock_roll = _gimbal_device_flags & gimbal_device_set_attitude_s::GIMBAL_DEVICE_FLAGS_ROLL_LOCK;
+	const bool lock_pitch = _gimbal_device_flags & gimbal_device_set_attitude_s::GIMBAL_DEVICE_FLAGS_PITCH_LOCK;
+	const bool lock_yaw = _gimbal_device_flags & gimbal_device_set_attitude_s::GIMBAL_DEVICE_FLAGS_YAW_LOCK;
+
+	if (!_earth_stp_valid || !(lock_roll || lock_pitch || lock_yaw)) {
+		return false;
+	}
+
+	vehicle_attitude_s att{};
+
+	if (!_vehicle_attitude_sub.copy(&att)) {
+		return false;
+	}
+
+	// Each LOCK bit is its own frame (MAVLink gimbal v2):
+	//   set  — earth angle; subtract vehicle Euler so the axis does not follow the airframe
+	//   clear — body angle; the axis tracks the airframe
+	// lock:   roll+pitch+yaw locked (inertial pointing)
+	// follow: roll+pitch locked (horizon), yaw clear (tracks heading)
+	// fpv:    no bits; pollSetpoint already stored body joints
+	const matrix::Eulerf veh(matrix::Quatf(att.q));
+	const matrix::Eulerf sp(_q_earth_stp);
+	const float veh_e[3] = {veh.phi(), veh.theta(), veh.psi()};
+	const float sp_e[3] = {sp.phi(), sp.theta(), sp.psi()};
+	const bool locked[3] = {lock_roll, lock_pitch, lock_yaw};
+	const float mount[3] = {_mount_roll, _mount_pitch, _mount_yaw};
+	float *joint[3] = {&_roll_stp, &_pitch_stp, &_yaw_stp};
+
+	for (int i = 0; i < 3; i++) {
+		float angle = sp_e[i];
+
+		if (locked[i]) {
+			angle -= veh_e[i];
+		}
+
+		angle -= mount[i];
+		*joint[i] = matrix::wrap_pi(angle);
+	}
+
+	return true;
 }
 
 void GZGimbal::publishDeviceInfo()
@@ -203,8 +301,8 @@ void GZGimbal::publishDeviceInfo()
 			device_info.custom_cap_flags = _custom_cap_flags;
 			device_info.roll_min = _roll_min;
 			device_info.roll_max = _roll_max;
-			device_info.pitch_min = _mnt_min_pitch;
-			device_info.pitch_max = _mnt_max_pitch;
+			device_info.pitch_min = math::radians(_mnt_min_pitch);
+			device_info.pitch_max = math::radians(_mnt_max_pitch);
 			device_info.yaw_min = _yaw_min;
 			device_info.yaw_max = _yaw_max;
 			device_info.gimbal_device_id = _gimbal_device_id;
@@ -221,8 +319,38 @@ void GZGimbal::publishDeviceAttitude()
 
 	gimbal_att.target_system = 0; // Broadcast
 	gimbal_att.target_component = 0; // Broadcast
-	gimbal_att.device_flags = gimbal_device_attitude_status_s::DEVICE_FLAGS_YAW_IN_EARTH_FRAME;
-	_q_gimbal.copyTo(gimbal_att.q);
+
+	const bool yaw_lock = _gimbal_device_flags & gimbal_device_set_attitude_s::GIMBAL_DEVICE_FLAGS_YAW_LOCK;
+
+	if (yaw_lock) {
+		gimbal_att.device_flags = gimbal_device_attitude_status_s::DEVICE_FLAGS_YAW_LOCK |
+					  gimbal_device_attitude_status_s::DEVICE_FLAGS_YAW_IN_EARTH_FRAME;
+
+		if (_gimbal_device_flags & gimbal_device_set_attitude_s::GIMBAL_DEVICE_FLAGS_ROLL_LOCK) {
+			gimbal_att.device_flags |= gimbal_device_attitude_status_s::DEVICE_FLAGS_ROLL_LOCK;
+		}
+
+		if (_gimbal_device_flags & gimbal_device_set_attitude_s::GIMBAL_DEVICE_FLAGS_PITCH_LOCK) {
+			gimbal_att.device_flags |= gimbal_device_attitude_status_s::DEVICE_FLAGS_PITCH_LOCK;
+		}
+
+	} else {
+		gimbal_att.device_flags = gimbal_device_attitude_status_s::DEVICE_FLAGS_YAW_IN_VEHICLE_FRAME;
+	}
+
+	// _q_gimbal is the camera IMU in NED. YAW_IN_VEHICLE_FRAME requires the
+	// quaternion relative to the vehicle (1 0 0 0 = aligned with the body).
+	matrix::Quatf q_out = _q_gimbal;
+
+	if (!yaw_lock) {
+		vehicle_attitude_s att{};
+
+		if (_vehicle_attitude_sub.copy(&att)) {
+			q_out = matrix::Quatf(att.q).inversed() * _q_gimbal;
+		}
+	}
+
+	q_out.copyTo(gimbal_att.q);
 	gimbal_att.angular_velocity_x = _gimbal_rate[0];
 	gimbal_att.angular_velocity_y = _gimbal_rate[1];
 	gimbal_att.angular_velocity_z = _gimbal_rate[2];
@@ -232,28 +360,38 @@ void GZGimbal::publishDeviceAttitude()
 	_gimbal_device_attitude_status_pub.publish(gimbal_att);
 }
 
+void GZGimbal::publishMountOrientation()
+{
+	mount_orientation_s mount{};
+	mount.attitude_euler_angle[0] = _last_roll_stp;
+	mount.attitude_euler_angle[1] = _last_pitch_stp;
+	mount.attitude_euler_angle[2] = _last_yaw_stp;
+	mount.timestamp = hrt_absolute_time();
+	_mount_orientation_pub.publish(mount);
+}
+
 void GZGimbal::publishJointCommand(gz::transport::Node::Publisher &publisher, const float att_stp, const float rate_stp,
-				   float &last_stp, const float min_stp, const float max_stp, const float dt)
+				   float &last_stp, const float min_stp, const float max_stp, const float dt,
+				   const float axis_sign)
 {
 	gz::msgs::Double msg;
 
 	float new_stp = computeJointSetpoint(att_stp, rate_stp, last_stp, dt);
 	new_stp = math::constrain(new_stp, min_stp, max_stp);
 	last_stp = new_stp;
-	msg.set_data((double)new_stp);
+	// axis_sign maps MAVLink logical angle → SDF revolute joint (see Run()).
+	msg.set_data(axis_sign * new_stp);
 
 	publisher.Publish(msg);
 }
 
 float GZGimbal::computeJointSetpoint(const float att_stp, const float rate_stp, const float last_stp, const float dt)
 {
+	// MAVLink gimbal output publishes 0 (not NaN) for unused angular rates. Treat ~0 as
+	// position-only; otherwise rate_diff==0 keeps last_stp via min/max and cannot reverse.
+	const bool use_rate = PX4_ISFINITE(rate_stp) && fabsf(rate_stp) > FLT_EPSILON;
 
-	if (PX4_ISFINITE(rate_stp)) {
-		if (math::abs_t(rate_stp) < FLT_EPSILON) {
-			// Handle zero velocity by sending the last target angle
-			return last_stp;
-		}
-
+	if (use_rate) {
 		const float rate_diff = dt * rate_stp;
 		const float stp_from_rate = last_stp + rate_diff;
 
@@ -271,7 +409,8 @@ float GZGimbal::computeJointSetpoint(const float att_stp, const float rate_stp, 
 		return att_stp;
 
 	} else {
-		// Neither setpoint is valid so we steer the gimbal to the default position (roll = pitch = yaw = 0)
-		return 0.0f;
+		// Rate stop (≈0) with no angle setpoint: hold last joint angle (release ≠ go-home).
+		// Explicit home/neutral still arrives as a finite angle (or Neutral flag path).
+		return last_stp;
 	}
 }

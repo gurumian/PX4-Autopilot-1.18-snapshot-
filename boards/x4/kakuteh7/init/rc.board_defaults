@@ -1,0 +1,34 @@
+#!/bin/sh
+#
+# board specific defaults
+#------------------------------------------------------------------------------
+
+# transision from params file to flash-based params (2022-08)
+if [ -f $PARAM_FILE ]
+then
+	param load $PARAM_FILE
+	param save
+	# create a backup
+	mv $PARAM_FILE ${PARAM_FILE}.bak
+	reboot
+fi
+
+param set-default BAT1_V_DIV 11.2
+# Tekko32 F4 Metal V1.7/V1.8: Holybro BF scale 180 → PX4 10000/180. 4501 also sets this.
+param set-default BAT1_A_PER_V 55.56
+
+# system_power unavailable
+param set-default CBRK_SUPPLY_CHK 894281
+
+# x4 QAV-PRO. Official holybro/kakuteh7 stays at 4050.
+param set-default SYS_AUTOSTART 4501
+
+# H-RTK F9P I2C mag (calibrate after first boot)
+param set-default SYS_HAS_MAG 1
+# enable gravity fusion
+param set-default EKF2_IMU_CTRL 7
+
+# the startup tune is not great on a binary output buzzer, so disable it
+param set-default CBRK_BUZZER 782090
+
+param set-default IMU_GYRO_RATEMAX 2000

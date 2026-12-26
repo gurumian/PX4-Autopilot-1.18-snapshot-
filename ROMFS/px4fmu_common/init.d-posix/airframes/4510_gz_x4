@@ -1,0 +1,86 @@
+#!/bin/sh
+#
+# @name Gazebo x4
+#
+# @type Quadrotor
+#
+# QAV-PRO 5" SITL. Gazebo model://x4 (x4_base: Kopis 5" ducts, single deck).
+# Hardware airframe is 4501_x4_qavpro.
+# SDF FLU (x,y) → CA FRD: PX=x, PY=-y. Order: 0=FR 1=RL 2=FL 3=RR.
+# QAV-PRO plate 340x285 mm → rotors FLU (±0.073, ±0.100), not square-X.
+#
+
+. ${R}etc/init.d/rc.mc_defaults
+
+PX4_SIMULATOR=${PX4_SIMULATOR:=gz}
+PX4_GZ_WORLD=${PX4_GZ_WORLD:=default}
+PX4_SIM_MODEL=${PX4_SIM_MODEL:=x4}
+
+param set-default SIM_GZ_EN 1
+
+param set-default CA_AIRFRAME 0
+param set-default CA_ROTOR_COUNT 4
+
+param set-default CA_ROTOR0_PX 0.073
+param set-default CA_ROTOR0_PY 0.100
+param set-default CA_ROTOR0_KM  0.05
+
+param set-default CA_ROTOR1_PX -0.073
+param set-default CA_ROTOR1_PY -0.100
+param set-default CA_ROTOR1_KM  0.05
+
+param set-default CA_ROTOR2_PX 0.073
+param set-default CA_ROTOR2_PY -0.100
+param set-default CA_ROTOR2_KM -0.05
+
+param set-default CA_ROTOR3_PX -0.073
+param set-default CA_ROTOR3_PY 0.100
+param set-default CA_ROTOR3_KM -0.05
+
+param set-default SIM_GZ_EC_FUNC1 101
+param set-default SIM_GZ_EC_FUNC2 102
+param set-default SIM_GZ_EC_FUNC3 103
+param set-default SIM_GZ_EC_FUNC4 104
+
+param set-default SIM_GZ_EC_MIN1 150
+param set-default SIM_GZ_EC_MIN2 150
+param set-default SIM_GZ_EC_MIN3 150
+param set-default SIM_GZ_EC_MIN4 150
+
+param set-default SIM_GZ_EC_MAX1 1000
+param set-default SIM_GZ_EC_MAX2 1000
+param set-default SIM_GZ_EC_MAX3 1000
+param set-default SIM_GZ_EC_MAX4 1000
+
+param set-default MPC_THR_HOVER 0.50
+param set-default NAV_DLL_ACT 2
+
+param set-default BAT1_N_CELLS 6
+param set-default SYS_AUTOSTART 4510
+
+# Downward gimbal (model://gimbal_v4l2). Pitch 0, SDF yaw π.
+# Joints at 0: the lens is camera_link -X, which this yaw puts on body +X.
+# Yaw 3π/2 looks along body +Y (left). Offsets stay 0.
+param set-default MNT_MODE_IN 4
+param set-default MNT_MODE_OUT 2
+param set-default MNT_DO_STAB 0
+param set-default MNT_RC_IN_MODE 1
+param set-default SIM_GZ_MNT_R 0
+param set-default SIM_GZ_MNT_P 0
+param set-default SIM_GZ_MNT_Y 0
+param set-default MNT_MAN_ROLL 1
+param set-default MNT_MAN_PITCH 2
+param set-default MNT_MAN_YAW 3
+param set-default MNT_RANGE_ROLL 180
+param set-default MNT_MIN_PITCH -90
+param set-default MNT_MAX_PITCH 90
+param set-default MNT_RANGE_YAW 720
+
+# FAST-LIO2 pose on /uav_N/fmu/in/vehicle_visual_odometry (same bits as 4501).
+# GPS stays on so follow/RTL still have a global position if the scan is feature-poor.
+# EKF2_EV_CTRL: 0 horiz, 1 vert, 3 yaw -> 11. Velocity is NaN.
+param set-default EKF2_EV_CTRL 11
+param set-default EKF2_EV_DELAY 60
+param set-default EKF2_EVP_NOISE 0.05
+# ROS uses /clock. Do not pull PX4 time onto the agent wall clock.
+param set-default UXRCE_DDS_SYNCT 0
