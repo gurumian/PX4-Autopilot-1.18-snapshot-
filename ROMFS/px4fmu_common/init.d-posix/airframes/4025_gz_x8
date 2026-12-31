@@ -116,6 +116,8 @@ param set-default SIM_GZ_EC_MAX7 1000
 param set-default SIM_GZ_EC_MAX8 1000
 
 param set-default MPC_THR_HOVER 0.50
+param set-default MPC_XY_VEL_MAX 12
+param set-default MPC_VEL_MANUAL 10
 param set-default NAV_DLL_ACT 2
 
 # Person Follow's position setpoint sets the offboard flag so a landed
@@ -126,19 +128,21 @@ param set-default MAN_OVERRIDE_SPD 1
 param set-default BAT1_N_CELLS 6
 param set-default SYS_AUTOSTART 4025
 
-# No sim GPS. Height reference is vision. Baro stays on as the backup.
-# Mag off: indoor yaw and local NED come from FAST-LIO start heading, same as
-# the real mag-off test. Spawn yaw is not East, so ENU-as-LIO cannot hide.
+# Indoor estimator matches 4511_x8_indoor. Height and yaw come from vision.
+# Baro stays on as the backup. GPS fusion stays enabled; SIM_GPS_USED 0 keeps
+# this indoor sim without a fix, same as the successful vehicle with no
+# satellites. COM_ARM_WO_GPS default 1 allows arming. Mag is on; EV yaw keeps
+# magnetometer heading fusion off. Spawn yaw is not East, so ENU-as-LIO cannot hide.
 param set-default SIM_GPS_USED 0
-param set-default SYS_HAS_GPS 0
-param set-default SYS_HAS_MAG 0
-param set-default EKF2_GPS_CTRL 0
-param set-default EKF2_MAG_TYPE 5
+param set-default SYS_HAS_GPS 1
+param set-default SYS_HAS_MAG 1
+param set-default EKF2_GPS_CTRL 7
+param set-default EKF2_MAG_TYPE 0
 param set-default EKF2_HGT_REF 3
 param set-default EKF2_BARO_CTRL 1
 param set-default EKF2_EV_CTRL 11
 param set-default EKF2_EV_DELAY 60
-param set-default EKF2_EVP_NOISE 0.05
+param set-default EKF2_EVP_NOISE 0.1
 param set-default UXRCE_DDS_SYNCT 0
 
 # Downward gimbal (model://gimbal_v4l2). Joints at 0; include yaw π looks along body +X.
